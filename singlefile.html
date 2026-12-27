@@ -17,7 +17,7 @@
    Opium's singlefile loads its relays: probe an iframe in secure context with ?sf,
    verify the frame stayed on the relay origin, echo its handshake, then show it. */
 (async () => {
-  const RELAY = "https://vxxahmaddawar-byte.github.io/shade/";
+  const RELAY = new URL("./", location.href).href;
   const msg = document.getElementById("sh-msg");
   const probe = (url) => new Promise((resolve, reject) => {
     const f = document.createElement("iframe");
