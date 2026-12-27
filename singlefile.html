@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shade</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060b; color: #cfd6ec; overflow: hidden; font-family: system-ui, sans-serif; }
+  #sh-msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 15px; }
+  #sh-frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #05060b; visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="sh-msg">loading Shade...</div>
+<script>
+/* Single-file HTML runner. Loads the Shade relay from GitHub Pages the same way
+   Opium's singlefile loads its relays: probe an iframe in secure context with ?sf,
+   verify the frame stayed on the relay origin, echo its handshake, then show it. */
+(async () => {
+  const RELAY = "https://vxxahmaddawar-byte.github.io/shade/";
+  const msg = document.getElementById("sh-msg");
+  const probe = (url) => new Promise((resolve, reject) => {
+    const f = document.createElement("iframe");
+    f.id = "sh-frame";
+    f.setAttribute("allow", "fullscreen; clipboard-read; clipboard-write; autoplay; microphone; camera; geolocation; encrypted-media");
+    f.allowFullscreen = true;
+    document.body.appendChild(f);
+    let timer, checkTimer, done = false;
+    const cleanup = () => {
+      window.removeEventListener("message", onMsg);
+      f.removeEventListener("load", onLoad);
+      clearTimeout(timer);
+      clearTimeout(checkTimer);
+    };
+    const fail = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+      f.remove();
+      reject(new Error("relay did not respond"));
+    };
+    // Like Opium's relay loader: if the frame is on another origin the location
+    // read throws, which means the frame left about:blank for the remote relay.
+    const verify = () => {
+      try {
+        const href = f.contentWindow.location.href;
+        if (!href || href === "about:blank" || href.includes("-extension:") || new URL(href).hostname !== new URL(url).hostname) return false;
+      } catch {}
+      return true;
+    };
+    const onMsg = (e) => {
+      if (e.source !== f.contentWindow || done) return;
+      if (!verify()) return fail();
+      try { e.source.postMessage(e.data, "*"); } catch {}
+      clearTimeout(checkTimer);
+      checkTimer = setTimeout(() => {
+        if (!verify()) return fail();
+        done = true;
+        cleanup();
+        resolve(f);
+      }, 1e3);
+    };
+    const onLoad = () => { if (!verify()) fail(); };
+    timer = setTimeout(fail, 75e3);
+    window.addEventListener("message", onMsg);
+    f.addEventListener("load", onLoad);
+    f.src = url + (url.includes("?") ? "&" : "?") + "sf";
+  });
+  try {
+    const f = await probe(RELAY);
+    f.style.visibility = "visible";
+    msg.remove();
+  } catch (e) {
+    msg.textContent = "Shade could not start (relay did not respond). Reload to try again.";
+  }
+})();
+</script>
+</body>
+</html>
